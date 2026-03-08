@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>NSE Market Pulse — Sign In</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg: #050a0f;
+    --panel: #0b1420;
+    --border: #1a2d45;
+    --accent: #00f5a0;
+    --accent2: #00c9ff;
+    --red: #ff3d5a;
+    --text: #e8f4f8;
+    --muted: #4a7a99;
+    --mono: 'Share Tech Mono', monospace;
+    --sans: 'Syne', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    display: flex;
+    overflow: hidden;
+    position: relative;
+  }
+
+  /* Animated ticker background */
+  .ticker-bg {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    z-index: 0;
+    opacity: 0.04;
+  }
+  .ticker-row {
+    display: flex;
+    gap: 60px;
+    white-space: nowrap;
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--accent);
+    padding: 10px 0;
+    animation: tickerScroll linear infinite;
+  }
+  .ticker-row:nth-child(odd) { animation-duration: 40s; }
+  .ticker-row:nth-child(even) { animation-duration: 55s; animation-direction: reverse; color: var(--accent2); }
+  .ticker-row:nth-child(3n) { animation-duration: 48s; color: #fff; }
+  @keyframes tickerScroll {
+    from { transform: translateX(0); }
+    to   { transform: translateX(-50%); }
+  }
+
+  /* Grid lines */
+  .grid-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    background-image:
+      linear-gradient(rgba(0,245,160,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,245,160,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+  }
+
+  /* Chart line decoration */
+  .chart-decoration {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 200px;
+    z-index: 0;
+    opacity: 0.12;
+  }
+
+  /* Split layout */
+  .left-panel {
+    width: 52%;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 60px 70px;
+    position: relative;
+    z-index: 1;
+  }
+
+  .right-panel {
+    width: 48%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 40px;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* Live stats strip */
+  .live-strip {
+    display: flex;
+    gap: 24px;
+    margin-bottom: 60px;
+    flex-wrap: wrap;
+  }
+
+  .stat-chip {
+    background: rgba(0,245,160,0.06);
+    border: 1px solid rgba(0,245,160,0.15);
+    border-radius: 4px;
+    padding: 6px 14px;
+    font-family: var(--mono);
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    animation: statPulse 3s ease-in-out infinite;
+  }
+  .stat-chip:nth-child(2) { animation-delay: 0.8s; background: rgba(0,201,255,0.06); border-color: rgba(0,201,255,0.15); }
+  .stat-chip:nth-child(3) { animation-delay: 1.6s; background: rgba(255,61,90,0.06); border-color: rgba(255,61,90,0.2); }
+  @keyframes statPulse {
+    0%,100% { opacity: 0.7; }
+    50% { opacity: 1; }
+  }
+
+  .stat-chip .ticker { color: var(--muted); font-size: 10px; }
+  .stat-chip .price { color: var(--text); font-weight: bold; }
+  .stat-chip .change.up { color: var(--accent); }
+  .stat-chip .change.down { color: var(--red); }
+
+  .dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 8px var(--accent);
+    animation: blink 1.2s ease-in-out infinite;
+  }
+  @keyframes blink { 0%,100%{opacity:1;} 50%{opacity:0.2;} }
+
+  /* Brand */
+  .brand {
+    margin-bottom: 40px;
+  }
+  .brand-logo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .logo-icon {
+    width: 42px; height: 42px;
+    border: 2px solid var(--accent);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    overflow: hidden;
+  }
+  .logo-icon svg { z-index: 1; }
+  .logo-icon::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(0,245,160,0.2), transparent);
+  }
+  .brand-name {
+    font-size: 26px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    background: linear-gradient(135deg, #fff 40%, var(--accent));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .headline {
+    font-size: clamp(36px, 4vw, 56px);
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: -1.5px;
+    margin-bottom: 20px;
+  }
+  .headline .accent-word {
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .sub {
+    font-size: 15px;
+    color: var(--muted);
+    line-height: 1.7;
+    max-width: 420px;
+    font-weight: 400;
+  }
+
+  /* Sparkline mini chart */
+  .sparkline-container {
+    margin-top: 48px;
+    padding: 20px;
+    background: rgba(11,20,32,0.8);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    backdrop-filter: blur(10px);
+  }
+  .sparkline-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .sparkline-label .live-badge {
+    background: var(--accent);
+    color: #000;
+    font-size: 9px;
+    padding: 2px 7px;
+    border-radius: 3px;
+    font-weight: 700;
+    letter-spacing: 1px;
+  }
+
+  /* Auth card */
+  .auth-card {
+    background: rgba(11,20,32,0.92);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 44px 40px;
+    width: 100%;
+    max-width: 420px;
+    backdrop-filter: blur(20px);
+    box-shadow: 0 0 80px rgba(0,245,160,0.04), 0 30px 80px rgba(0,0,0,0.6);
+    animation: cardIn 0.6s cubic-bezier(0.16,1,0.3,1) both;
+  }
+  @keyframes cardIn {
+    from { opacity:0; transform: translateY(24px) scale(0.97); }
+    to   { opacity:1; transform: translateY(0) scale(1); }
+  }
+
+  .tab-row {
+    display: flex;
+    background: rgba(255,255,255,0.04);
+    border-radius: 10px;
+    padding: 4px;
+    margin-bottom: 32px;
+  }
+  .tab-btn {
+    flex: 1;
+    padding: 10px;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-family: var(--sans);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    border-radius: 7px;
+    transition: all 0.25s;
+  }
+  .tab-btn.active {
+    background: var(--accent);
+    color: #000;
+    box-shadow: 0 4px 20px rgba(0,245,160,0.3);
+  }
+
+  .form-panel { display: none; }
+  .form-panel.active { display: block; animation: fadeSlide 0.3s ease both; }
+  @keyframes fadeSlide {
+    from { opacity:0; transform: translateX(10px); }
+    to   { opacity:1; transform: translateX(0); }
+  }
+
+  .form-title {
+    font-size: 20px;
+    font-weight: 700;
+    margin-bottom: 6px;
+    letter-spacing: -0.3px;
+  }
+  .form-sub {
+    font-size: 13px;
+    color: var(--muted);
+    margin-bottom: 28px;
+  }
+
+  .field {
+    margin-bottom: 18px;
+  }
+  .field label {
+    display: block;
+    font-size: 12px;
+    font-family: var(--mono);
+    color: var(--muted);
+    margin-bottom: 8px;
+    letter-spacing: 0.5px;
+  }
+  .field input {
+    width: 100%;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 13px 16px;
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+  }
+  .field input::placeholder { color: #2a4a62; }
+  .field input:focus {
+    border-color: var(--accent);
+    background: rgba(0,245,160,0.04);
+    box-shadow: 0 0 0 3px rgba(0,245,160,0.1);
+  }
+
+  .field-row { display: flex; gap: 12px; }
+  .field-row .field { flex: 1; }
+
+  .checkbox-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 24px;
+  }
+  .checkbox-row input[type=checkbox] {
+    width: 16px; height: 16px;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+  .checkbox-row label {
+    font-size: 13px;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .checkbox-row a { color: var(--accent); text-decoration: none; }
+
+  .forgot {
+    float: right;
+    font-size: 12px;
+    color: var(--accent2);
+    text-decoration: none;
+    margin-top: -14px;
+    display: block;
+    margin-bottom: 20px;
+  }
+  .forgot:hover { text-decoration: underline; }
+
+  .btn-primary {
+    width: 100%;
+    padding: 14px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: #000;
+    font-family: var(--sans);
+    font-size: 15px;
+    font-weight: 700;
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: transform 0.15s, box-shadow 0.2s, opacity 0.2s;
+    letter-spacing: 0.2px;
+    margin-top: 4px;
+  }
+  .btn-primary:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 30px rgba(0,245,160,0.35);
+  }
+  .btn-primary:active { transform: translateY(0); }
+
+  .divider {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin: 22px 0;
+    font-size: 12px;
+    color: var(--muted);
+    font-family: var(--mono);
+  }
+  .divider::before, .divider::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  .btn-google {
+    width: 100%;
+    padding: 12px;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    transition: background 0.2s, border-color 0.2s;
+  }
+  .btn-google:hover {
+    background: rgba(255,255,255,0.09);
+    border-color: #2a4a62;
+  }
+
+  .switch-msg {
+    text-align: center;
+    margin-top: 22px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .switch-msg a {
+    color: var(--accent);
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .switch-msg a:hover { text-decoration: underline; }
+
+  /* Password strength */
+  .strength-bar {
+    height: 3px;
+    background: var(--border);
+    border-radius: 2px;
+    margin-top: 8px;
+    overflow: hidden;
+  }
+  .strength-fill {
+    height: 100%;
+    border-radius: 2px;
+    transition: width 0.3s, background 0.3s;
+    width: 0%;
+    background: var(--red);
+  }
+
+  /* Toast notification */
+  .toast {
+    position: fixed;
+    top: 24px;
+    right: 24px;
+    background: var(--panel);
+    border: 1px solid var(--accent);
+    border-radius: 10px;
+    padding: 14px 20px;
+    font-size: 13px;
+    font-family: var(--mono);
+    color: var(--accent);
+    z-index: 100;
+    opacity: 0;
+    transform: translateY(-10px);
+    transition: all 0.3s;
+    pointer-events: none;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+
+  @media (max-width: 768px) {
+    body { flex-direction: column; }
+    .left-panel { display: none; }
+    .right-panel { width: 100%; padding: 24px 16px; }
+    .auth-card { padding: 32px 24px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Ticker tape background -->
+<div class="ticker-bg">
+  <div class="ticker-row">AAPL +1.24% &nbsp; TSLA -0.87% &nbsp; NVDA +3.45% &nbsp; MSFT +0.62% &nbsp; AMZN +1.10% &nbsp; GOOG -0.33% &nbsp; META +2.17% &nbsp; SPY +0.45% &nbsp; QQQ +0.78% &nbsp; BTC-USD +2.34% &nbsp; ETH-USD +1.89% &nbsp; AAPL +1.24% &nbsp; TSLA -0.87% &nbsp; NVDA +3.45% &nbsp; MSFT +0.62% &nbsp; AMZN +1.10% &nbsp; GOOG -0.33% &nbsp; META +2.17% &nbsp; SPY +0.45% &nbsp; QQQ +0.78%</div>
+  <div class="ticker-row">JPM +0.55% &nbsp; GS +0.92% &nbsp; V +0.38% &nbsp; WMT -0.21% &nbsp; DIS -1.03% &nbsp; NFLX +4.22% &nbsp; AMD +2.89% &nbsp; INTC -0.67% &nbsp; PYPL +1.45% &nbsp; UBER +0.73% &nbsp; JPM +0.55% &nbsp; GS +0.92% &nbsp; V +0.38% &nbsp; WMT -0.21% &nbsp; DIS -1.03% &nbsp; NFLX +4.22% &nbsp; AMD +2.89% &nbsp; INTC -0.67% &nbsp; PYPL +1.45% &nbsp; UBER +0.73%</div>
+  <div class="ticker-row">DOW +0.33% &nbsp; S&P500 +0.51% &nbsp; NASDAQ +0.88% &nbsp; FTSE +0.14% &nbsp; DAX +0.67% &nbsp; GOLD +0.22% &nbsp; OIL -1.14% &nbsp; USD/EUR 1.0823 &nbsp; DOW +0.33% &nbsp; S&P500 +0.51% &nbsp; NASDAQ +0.88% &nbsp; FTSE +0.14% &nbsp; DAX +0.67% &nbsp; GOLD +0.22% &nbsp; OIL -1.14%</div>
+  <div class="ticker-row">AAPL +1.24% &nbsp; TSLA -0.87% &nbsp; NVDA +3.45% &nbsp; MSFT +0.62% &nbsp; AMZN +1.10% &nbsp; GOOG -0.33% &nbsp; META +2.17% &nbsp; SPY +0.45% &nbsp; QQQ +0.78% &nbsp; BTC-USD +2.34% &nbsp; ETH-USD +1.89% &nbsp; AAPL +1.24% &nbsp; TSLA -0.87% &nbsp; NVDA +3.45% &nbsp; MSFT +0.62% &nbsp; AMZN +1.10% &nbsp; GOOG -0.33% &nbsp; META +2.17%</div>
+  <div class="ticker-row">CRM +0.44% &nbsp; SNOW -0.78% &nbsp; PLTR +5.12% &nbsp; RBLX +2.34% &nbsp; COIN +3.78% &nbsp; ARKK +1.23% &nbsp; XOM -0.45% &nbsp; CVX +0.12% &nbsp; CRM +0.44% &nbsp; SNOW -0.78% &nbsp; PLTR +5.12% &nbsp; RBLX +2.34% &nbsp; COIN +3.78% &nbsp; ARKK +1.23% &nbsp; XOM -0.45% &nbsp; CVX +0.12%</div>
+</div>
+<div class="grid-overlay"></div>
+
+<!-- SVG chart decoration -->
+<svg class="chart-decoration" viewBox="0 0 1440 200" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+  <polyline points="0,160 80,140 160,155 240,120 320,130 400,90 480,105 560,70 640,85 720,50 800,65 880,40 960,55 1040,20 1120,35 1200,15 1280,30 1360,10 1440,25"
+    fill="none" stroke="url(#lineGrad)" stroke-width="2"/>
+  <defs>
+    <linearGradient id="lineGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#00f5a0"/>
+      <stop offset="100%" stop-color="#00c9ff"/>
+    </linearGradient>
+  </defs>
+</svg>
+
+<!-- LEFT PANEL -->
+<div class="left-panel">
+  <div class="live-strip">
+    <div class="stat-chip">
+      <div class="dot"></div>
+      <span class="ticker">NVDA</span>
+      <span class="price">$875.42</span>
+      <span class="change up">▲ 3.45%</span>
+    </div>
+    <div class="stat-chip">
+      <span class="ticker">TSLA</span>
+      <span class="price">$214.78</span>
+      <span class="change down">▼ 0.87%</span>
+    </div>
+    <div class="stat-chip">
+      <span class="ticker">BTC</span>
+      <span class="price">$68,320</span>
+      <span class="change up">▲ 2.34%</span>
+    </div>
+  </div>
+
+  <div class="brand">
+    <div class="brand-logo">
+      <div class="logo-icon">
+        <svg width="22" height="22" viewBox="0 0 22 22" fill="none">
+          <polyline points="2,16 7,10 11,13 15,6 20,8" stroke="#00f5a0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="20" cy="8" r="2" fill="#00f5a0"/>
+        </svg>
+      </div>
+      <span class="brand-name">NSE Market Pulse</span>
+    </div>
+  </div>
+
+  <h1 class="headline">
+    Markets move<br/>
+    at the speed of<br/>
+    <span class="accent-word">insight.</span>
+  </h1>
+
+  <p class="sub">Real-time data. Institutional-grade analytics. Everything you need to trade smarter — in one dashboard built for serious investors.</p>
+
+  <div class="sparkline-container">
+    <div class="sparkline-label">
+      <span>S&P 500 — TODAY</span>
+      <span class="live-badge">LIVE</span>
+    </div>
+    <svg width="100%" height="60" viewBox="0 0 340 60" preserveAspectRatio="none">
+      <defs>
+        <linearGradient id="sparkGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#00f5a0" stop-opacity="0.3"/>
+          <stop offset="100%" stop-color="#00f5a0" stop-opacity="0"/>
+        </linearGradient>
+      </defs>
+      <path d="M0,45 L20,40 L40,42 L60,35 L80,38 L100,28 L120,31 L140,22 L160,26 L180,18 L200,20 L220,14 L240,17 L260,10 L280,13 L300,6 L320,9 L340,4 L340,60 L0,60 Z"
+        fill="url(#sparkGrad)"/>
+      <path d="M0,45 L20,40 L40,42 L60,35 L80,38 L100,28 L120,31 L140,22 L160,26 L180,18 L200,20 L220,14 L240,17 L260,10 L280,13 L300,6 L320,9 L340,4"
+        fill="none" stroke="#00f5a0" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="340" cy="4" r="3" fill="#00f5a0">
+        <animate attributeName="r" values="3;5;3" dur="1.5s" repeatCount="indefinite"/>
+        <animate attributeName="opacity" values="1;0.4;1" dur="1.5s" repeatCount="indefinite"/>
+      </circle>
+    </svg>
+    <div style="display:flex; justify-content:space-between; font-family:var(--mono); font-size:11px; color:var(--muted); margin-top:6px;">
+      <span>09:30</span><span>11:00</span><span>13:00</span><span>15:00</span><span>16:00</span>
+    </div>
+  </div>
+</div>
+
+<!-- RIGHT PANEL -->
+<div class="right-panel">
+  <div class="auth-card">
+    <div class="tab-row">
+      <button class="tab-btn active" onclick="switchTab('login')">Sign In</button>
+      <button class="tab-btn" onclick="switchTab('signup')">Sign Up</button>
+    </div>
+
+    <!-- LOGIN FORM -->
+    <div class="form-panel active" id="loginPanel">
+      <div class="form-title">Welcome back</div>
+      <div class="form-sub">Sign in to your trading account</div>
+
+      <div class="field">
+        <label>EMAIL ADDRESS</label>
+        <input type="email" placeholder="you@example.com"/>
+      </div>
+      <div class="field">
+        <label>PASSWORD</label>
+        <input type="password" placeholder="••••••••••"/>
+      </div>
+      <a href="#" class="forgot">Forgot password?</a>
+
+      <div class="checkbox-row">
+        <input type="checkbox" id="remember"/>
+        <label for="remember">Keep me signed in</label>
+      </div>
+
+      <button class="btn-primary" onclick="handleLogin()">Access Markets →</button>
+
+      <div class="divider">or continue with</div>
+
+      <button class="btn-google">
+        <svg width="18" height="18" viewBox="0 0 18 18"><path d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.717v2.258h2.908c1.702-1.567 2.684-3.875 2.684-6.615z" fill="#4285F4"/><path d="M9 18c2.43 0 4.467-.806 5.956-2.184l-2.908-2.258c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332A8.997 8.997 0 0 0 9 18z" fill="#34A853"/><path d="M3.964 10.707A5.41 5.41 0 0 1 3.682 9c0-.593.102-1.17.282-1.707V4.961H.957A8.996 8.996 0 0 0 0 9c0 1.452.348 2.827.957 4.039l3.007-2.332z" fill="#FBBC05"/><path d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 0 0 .957 4.961L3.964 6.293C4.672 4.166 6.656 3.58 9 3.58z" fill="#EA4335"/></svg>
+        Continue with Google
+      </button>
+
+      <div class="switch-msg">New to NSE Market Pulse? <a onclick="switchTab('signup')">Create account</a></div>
+    </div>
+
+    <!-- SIGNUP FORM -->
+    <div class="form-panel" id="signupPanel">
+      <div class="form-title">Start trading smarter</div>
+      <div class="form-sub">Create your free account in seconds</div>
+
+      <div class="field-row">
+        <div class="field">
+          <label>FIRST NAME</label>
+          <input type="text" placeholder="Alex"/>
+        </div>
+        <div class="field">
+          <label>LAST NAME</label>
+          <input type="text" placeholder="Chen"/>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>EMAIL ADDRESS</label>
+        <input type="email" placeholder="you@example.com"/>
+      </div>
+
+      <div class="field">
+        <label>PASSWORD</label>
+        <input type="password" placeholder="Min. 8 characters" id="pwInput" oninput="checkStrength(this.value)"/>
+        <div class="strength-bar"><div class="strength-fill" id="strengthFill"></div></div>
+      </div>
+
+      <div class="checkbox-row">
+        <input type="checkbox" id="agree"/>
+        <label for="agree">I agree to the <a href="#">Terms of Service</a> & <a href="#">Privacy Policy</a></label>
+      </div>
+
+      <button class="btn-primary" onclick="handleSignup()">Create Account →</button>
+
+      <div class="divider">or</div>
+
+      <button class="btn-google">
+        <svg width="18" height="18" viewBox="0 0 18 18"><path d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.717v2.258h2.908c1.702-1.567 2.684-3.875 2.684-6.615z" fill="#4285F4"/><path d="M9 18c2.43 0 4.467-.806 5.956-2.184l-2.908-2.258c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332A8.997 8.997 0 0 0 9 18z" fill="#34A853"/><path d="M3.964 10.707A5.41 5.41 0 0 1 3.682 9c0-.593.102-1.17.282-1.707V4.961H.957A8.996 8.996 0 0 0 0 9c0 1.452.348 2.827.957 4.039l3.007-2.332z" fill="#FBBC05"/><path d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 0 0 .957 4.961L3.964 6.293C4.672 4.166 6.656 3.58 9 3.58z" fill="#EA4335"/></svg>
+        Sign up with Google
+      </button>
+
+      <div class="switch-msg">Already have an account? <a onclick="switchTab('login')">Sign in</a></div>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+  function switchTab(tab) {
+    document.querySelectorAll('.tab-btn').forEach((b,i) => {
+      b.classList.toggle('active', (tab === 'login' && i === 0) || (tab === 'signup' && i === 1));
+    });
+    document.getElementById('loginPanel').classList.toggle('active', tab === 'login');
+    document.getElementById('signupPanel').classList.toggle('active', tab === 'signup');
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 3000);
+  }
+
+  function handleLogin() {
+    showToast('✓ Authenticating... Welcome back!');
+  }
+
+  function handleSignup() {
+    const agree = document.getElementById('agree');
+    if (!agree.checked) { showToast('⚠ Please agree to the Terms first.'); return; }
+    showToast('✓ Account created! Redirecting...');
+  }
+
+  function checkStrength(val) {
+    const fill = document.getElementById('strengthFill');
+    let score = 0;
+    if (val.length >= 8) score++;
+    if (/[A-Z]/.test(val)) score++;
+    if (/[0-9]/.test(val)) score++;
+    if (/[^A-Za-z0-9]/.test(val)) score++;
+    const pct = ['0%','30%','55%','78%','100%'][score];
+    const col = ['#ff3d5a','#ff3d5a','#f0a500','#7bc67e','#00f5a0'][score];
+    fill.style.width = pct;
+    fill.style.background = col;
+  }
+
+  // Animate stat prices subtly
+  const prices = [875.42, 214.78, 68320];
+  const els = document.querySelectorAll('.stat-chip .price');
+  setInterval(() => {
+    els.forEach((el, i) => {
+      const delta = (Math.random() - 0.48) * (i === 2 ? 80 : 0.5);
+      prices[i] = Math.max(0, prices[i] + delta);
+      el.textContent = i === 2
+        ? '$' + prices[i].toLocaleString('en-US', {maximumFractionDigits:0})
+        : '$' + prices[i].toFixed(2);
+    });
+  }, 2000);
+</script>
+</body>
+</html>

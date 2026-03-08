@@ -1,0 +1,1810 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>NSE Market Pulse — Live Simulator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+<style>
+  /* =============================================
+     BASE & DESIGN TOKENS
+  ============================================= */
+  :root {
+    --bg:        #0a0c10;
+    --surface:   #111318;
+    --surface2:  #181c24;
+    --border:    #1f2430;
+    --border2:   #2a3045;
+    --text:      #e8ecf5;
+    --muted:     #5a6480;
+    --accent:    #f7c94b;
+    --up:        #2ecc8f;
+    --down:      #f05e6a;
+    --up-dim:    rgba(46,204,143,.12);
+    --down-dim:  rgba(240,94,106,.12);
+    --accent-dim:rgba(247,201,75,.10);
+    --glow:      0 0 24px rgba(247,201,75,.18);
+    --r:         10px;
+    --r2:        6px;
+    --font-head: 'Syne', sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-head);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* animated grid bg */
+  body::before {
+    content:'';
+    position:fixed; inset:0;
+    background-image:
+      linear-gradient(var(--border) 1px, transparent 1px),
+      linear-gradient(90deg, var(--border) 1px, transparent 1px);
+    background-size: 40px 40px;
+    opacity:.35;
+    pointer-events:none;
+    z-index:0;
+  }
+
+  /* scrollbar */
+  ::-webkit-scrollbar { width:6px; }
+  ::-webkit-scrollbar-track { background: var(--surface); }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius:3px; }
+
+  /* =============================================
+     LAYOUT
+  ============================================= */
+  .app { position:relative; z-index:1; max-width:1400px; margin:0 auto; padding:20px 24px 60px; }
+
+  /* HEADER */
+  header {
+    display:flex; align-items:center; justify-content:space-between;
+    padding:18px 28px;
+    background: var(--surface);
+    border:1px solid var(--border);
+    border-radius: var(--r);
+    margin-bottom:20px;
+    gap:16px;
+  }
+  .logo { display:flex; align-items:center; gap:12px; }
+  .logo-icon {
+    width:40px; height:40px;
+    background: #0b1420;
+    border: 2px solid #00f5a0;
+    border-radius:8px;
+    display:flex; align-items:center; justify-content:center;
+    position:relative; overflow:hidden;
+    flex-shrink:0;
+  }
+  .logo-icon::before {
+    content:'';
+    position:absolute; inset:0;
+    background: linear-gradient(135deg, rgba(0,245,160,0.18), transparent);
+  }
+  .logo-text h1 { font-size:1.25rem; font-weight:800; letter-spacing:-.02em; }
+  .logo-text span { font-size:.72rem; color: var(--muted); font-family:var(--font-mono); }
+
+  .market-status {
+    display:flex; align-items:center; gap:8px;
+    font-family:var(--font-mono); font-size:.78rem;
+    background:var(--surface2); border:1px solid var(--border); border-radius:20px;
+    padding:6px 14px;
+  }
+  .status-dot {
+    width:8px; height:8px; border-radius:50%;
+    background: var(--up);
+    box-shadow: 0 0 6px var(--up);
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+  .header-time { font-family:var(--font-mono); font-size:.78rem; color:var(--muted); }
+
+  /* PORTFOLIO SUMMARY */
+  .summary-bar {
+    display:grid; grid-template-columns:repeat(4,1fr); gap:14px;
+    margin-bottom:20px;
+  }
+  .sum-card {
+    background:var(--surface); border:1px solid var(--border);
+    border-radius:var(--r); padding:18px 20px;
+    transition: border-color .2s;
+  }
+  .sum-card:hover { border-color: var(--border2); }
+  .sum-card.accent { border-color: rgba(247,201,75,.3); background: linear-gradient(135deg, var(--surface), rgba(247,201,75,.04)); }
+  .sum-label { font-size:.68rem; font-family:var(--font-mono); color:var(--muted); text-transform:uppercase; letter-spacing:.08em; margin-bottom:8px; }
+  .sum-value { font-size:1.4rem; font-weight:800; font-family:var(--font-mono); }
+  .sum-sub { font-size:.75rem; margin-top:4px; font-family:var(--font-mono); }
+  .up-text { color: var(--up); }
+  .down-text { color: var(--down); }
+  .accent-text { color: var(--accent); }
+
+  /* MAIN GRID */
+  .main-grid { display:grid; grid-template-columns:1fr 360px; gap:20px; align-items:start; }
+
+  /* SECTION WRAPPER */
+  .panel {
+    background:var(--surface); border:1px solid var(--border);
+    border-radius:var(--r); overflow:hidden;
+  }
+  .panel-head {
+    display:flex; align-items:center; justify-content:space-between;
+    padding:16px 20px; border-bottom:1px solid var(--border);
+  }
+  .panel-title { font-size:.82rem; font-weight:700; text-transform:uppercase; letter-spacing:.1em; }
+  .panel-badge {
+    font-size:.65rem; font-family:var(--font-mono);
+    background:var(--accent-dim); color:var(--accent);
+    border:1px solid rgba(247,201,75,.25); border-radius:20px;
+    padding:3px 10px;
+  }
+
+  /* STOCK TABLE */
+  .stock-table { width:100%; border-collapse:collapse; }
+  .stock-table th {
+    font-size:.65rem; font-family:var(--font-mono);
+    color:var(--muted); text-transform:uppercase; letter-spacing:.08em;
+    padding:10px 16px; text-align:left; border-bottom:1px solid var(--border);
+    font-weight:500;
+  }
+  .stock-table th.r { text-align:right; }
+  .stock-table td { padding:11px 16px; border-bottom:1px solid rgba(31,36,48,.6); vertical-align:middle; }
+  .stock-table tr:last-child td { border-bottom:none; }
+  .stock-table tr { transition: background .15s; cursor:pointer; }
+  .stock-table tr:hover td { background: rgba(255,255,255,.02); }
+  .stock-table tr.selected td { background: rgba(247,201,75,.04); }
+
+  .stock-sym { font-weight:700; font-size:.88rem; font-family:var(--font-mono); }
+  .stock-name { font-size:.72rem; color:var(--muted); margin-top:2px; }
+
+  .price-cell { text-align:right; font-family:var(--font-mono); font-weight:700; font-size:.92rem; }
+  .change-cell { text-align:right; font-family:var(--font-mono); font-size:.78rem; }
+  .change-badge {
+    display:inline-flex; align-items:center; gap:3px;
+    padding:3px 8px; border-radius:4px; font-weight:600;
+  }
+  .change-badge.up   { background:var(--up-dim); color:var(--up); }
+  .change-badge.down { background:var(--down-dim); color:var(--down); }
+
+  .owns-cell { text-align:right; font-family:var(--font-mono); font-size:.78rem; color:var(--muted); }
+
+  .action-cell { text-align:right; }
+  .btn {
+    font-family:var(--font-head); font-size:.72rem; font-weight:700;
+    padding:5px 12px; border-radius:var(--r2); border:none; cursor:pointer;
+    transition: all .15s;
+  }
+  .btn-buy  { background: var(--up-dim); color: var(--up); border:1px solid rgba(46,204,143,.25); }
+  .btn-buy:hover { background: rgba(46,204,143,.22); }
+  .btn-sell { background: var(--down-dim); color: var(--down); border:1px solid rgba(240,94,106,.25); }
+  .btn-sell:hover { background: rgba(240,94,106,.22); }
+  .btn-sell:disabled { opacity:.35; cursor:not-allowed; }
+
+  /* price flash animation */
+  @keyframes flashUp   { 0%{background:rgba(46,204,143,.2)} 100%{background:transparent} }
+  @keyframes flashDown { 0%{background:rgba(240,94,106,.2)} 100%{background:transparent} }
+  .flash-up   { animation: flashUp   .5s ease-out; }
+  .flash-down { animation: flashDown .5s ease-out; }
+
+  /* SIDEBAR */
+  .sidebar { display:flex; flex-direction:column; gap:16px; }
+
+  /* TRADE PANEL */
+  .trade-form { padding:18px 20px; }
+  .trade-stock-header {
+    display:flex; align-items:center; justify-content:space-between;
+    margin-bottom:16px;
+  }
+  .trade-sym { font-size:1.1rem; font-weight:800; font-family:var(--font-mono); }
+  .trade-price { font-size:1.1rem; font-weight:700; font-family:var(--font-mono); color:var(--accent); }
+  .trade-name { font-size:.72rem; color:var(--muted); font-family:var(--font-mono); margin-bottom:16px; }
+
+  .form-row { margin-bottom:14px; }
+  .form-label { font-size:.68rem; font-family:var(--font-mono); color:var(--muted); text-transform:uppercase; letter-spacing:.08em; margin-bottom:6px; display:block; }
+  .form-input {
+    width:100%; background:var(--surface2); border:1px solid var(--border);
+    border-radius:var(--r2); padding:10px 14px;
+    color:var(--text); font-family:var(--font-mono); font-size:.88rem;
+    outline:none; transition: border-color .15s;
+  }
+  .form-input:focus { border-color: var(--accent); }
+  .form-input::placeholder { color:var(--muted); }
+
+  .trade-total {
+    background:var(--surface2); border:1px solid var(--border);
+    border-radius:var(--r2); padding:10px 14px;
+    display:flex; justify-content:space-between; align-items:center;
+    margin-bottom:14px;
+  }
+  .trade-total span:first-child { font-size:.72rem; color:var(--muted); font-family:var(--font-mono); }
+  .trade-total span:last-child { font-family:var(--font-mono); font-weight:700; color:var(--accent); font-size:.9rem; }
+
+  .trade-btns { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .btn-trade {
+    font-family:var(--font-head); font-size:.8rem; font-weight:700;
+    padding:11px; border-radius:var(--r2); border:none; cursor:pointer;
+    transition: all .15s; letter-spacing:.02em;
+  }
+  .btn-trade-buy  { background:var(--up); color:#0a0c10; }
+  .btn-trade-buy:hover { filter:brightness(1.1); }
+  .btn-trade-sell { background:var(--down); color:#fff; }
+  .btn-trade-sell:hover { filter:brightness(1.1); }
+  .btn-trade:disabled { opacity:.4; cursor:not-allowed; filter:none; }
+
+  /* WATCHLIST */
+  .watchlist-item {
+    display:flex; align-items:center; justify-content:space-between;
+    padding:12px 20px; border-bottom:1px solid rgba(31,36,48,.6);
+    cursor:pointer; transition:background .15s;
+  }
+  .watchlist-item:last-child { border-bottom:none; }
+  .watchlist-item:hover { background:rgba(255,255,255,.02); }
+  .watchlist-item.active { background:rgba(247,201,75,.04); }
+  .wl-sym { font-family:var(--font-mono); font-weight:700; font-size:.85rem; }
+  .wl-name { font-size:.65rem; color:var(--muted); font-family:var(--font-mono); margin-top:1px; }
+  .wl-right { text-align:right; }
+  .wl-price { font-family:var(--font-mono); font-weight:700; font-size:.85rem; }
+  .wl-chg { font-family:var(--font-mono); font-size:.72rem; }
+
+  /* TRANSACTION HISTORY */
+  .tx-list { max-height:260px; overflow-y:auto; }
+  .tx-item {
+    display:flex; align-items:center; gap:12px;
+    padding:11px 20px; border-bottom:1px solid rgba(31,36,48,.6);
+  }
+  .tx-item:last-child { border-bottom:none; }
+  .tx-dot {
+    width:8px; height:8px; border-radius:50%; flex-shrink:0;
+  }
+  .tx-dot.buy  { background:var(--up);   box-shadow:0 0 5px var(--up); }
+  .tx-dot.sell { background:var(--down); box-shadow:0 0 5px var(--down); }
+  .tx-info { flex:1; min-width:0; }
+  .tx-sym  { font-family:var(--font-mono); font-weight:700; font-size:.8rem; }
+  .tx-meta { font-size:.68rem; color:var(--muted); font-family:var(--font-mono); }
+  .tx-amount { font-family:var(--font-mono); font-weight:700; font-size:.8rem; text-align:right; }
+  .tx-time { font-size:.63rem; color:var(--muted); font-family:var(--font-mono); }
+
+  /* TOAST */
+  #toast-container {
+    position:fixed; top:24px; right:24px;
+    display:flex; flex-direction:column; gap:8px; z-index:1000;
+  }
+  .toast {
+    background:var(--surface2); border:1px solid var(--border2);
+    border-radius:var(--r2); padding:12px 18px;
+    font-family:var(--font-mono); font-size:.78rem;
+    box-shadow: 0 8px 32px rgba(0,0,0,.5);
+    animation: slideIn .25s ease-out;
+    max-width:280px;
+  }
+  .toast.success { border-left:3px solid var(--up); }
+  .toast.error   { border-left:3px solid var(--down); }
+  .toast.info    { border-left:3px solid var(--accent); }
+  @keyframes slideIn { from{transform:translateX(40px);opacity:0} to{transform:none;opacity:1} }
+
+  /* RESPONSIVE */
+  @media(max-width:900px) {
+    .summary-bar { grid-template-columns:repeat(2,1fr); }
+    .main-grid { grid-template-columns:1fr; }
+  }
+  @media(max-width:560px) {
+    .summary-bar { grid-template-columns:1fr 1fr; }
+    header { flex-wrap:wrap; }
+  }
+
+  /* MINI SPARKLINE */
+  .spark { display:inline-block; vertical-align:middle; }
+
+  /* Ticker tape */
+  .ticker-wrap {
+    overflow:hidden; white-space:nowrap;
+    background:var(--surface2); border:1px solid var(--border);
+    border-radius:var(--r2); padding:7px 0; margin-bottom:20px;
+  }
+  .ticker-inner {
+    display:inline-block;
+    animation: ticker 60s linear infinite;
+  }
+  .ticker-item {
+    display:inline-block; margin:0 24px;
+    font-family:var(--font-mono); font-size:.75rem;
+  }
+  .ticker-item .t-sym { font-weight:700; margin-right:6px; }
+  @keyframes ticker { 0%{transform:translateX(0)} 100%{transform:translateX(-50%)} }
+
+  /* ===== ADDED FEATURE: Yellow-to-White Accent Override ===== */
+  /* Override accent-colored text to white without touching original CSS variables */
+  .accent-text          { color: #ffffff !important; }
+  .trade-price          { color: #ffffff !important; }
+  .trade-total span:last-child { color: #ffffff !important; }
+  .panel-badge          { color: #ffffff !important; background: rgba(255,255,255,.08) !important; border-color: rgba(255,255,255,.18) !important; }
+  .toast.info           { border-left-color: #ffffff !important; }
+  #est-total            { color: #ffffff !important; }
+  /* ===== END: Yellow-to-White Accent Override ===== */
+
+  /* ===== ADDED FEATURE: Tab Navigation Styles ===== */
+  .tab-nav {
+    display: flex; gap: 4px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--r); padding: 6px; margin-bottom: 20px;
+  }
+  .tab-btn {
+    font-family: var(--font-head); font-size: .78rem; font-weight: 700;
+    padding: 9px 22px; border-radius: 7px; border: none; cursor: pointer;
+    letter-spacing: .04em; text-transform: uppercase;
+    background: transparent; color: var(--muted);
+    transition: all .18s;
+  }
+  .tab-btn:hover { color: var(--text); background: rgba(255,255,255,.04); }
+  .tab-btn.active { background: var(--surface2); color: #ffffff; border: 1px solid var(--border2); }
+  .tab-section { display: none; }
+  .tab-section.active { display: block; }
+  /* ===== END: Tab Navigation Styles ===== */
+
+  /* ===== ADDED FEATURE: Portfolio Management Tab Styles ===== */
+  .pm-table { width: 100%; border-collapse: collapse; }
+  .pm-table th {
+    font-size: .65rem; font-family: var(--font-mono); color: var(--muted);
+    text-transform: uppercase; letter-spacing: .08em;
+    padding: 10px 18px; text-align: left; border-bottom: 1px solid var(--border); font-weight: 500;
+  }
+  .pm-table th.r { text-align: right; }
+  .pm-table td { padding: 13px 18px; border-bottom: 1px solid rgba(31,36,48,.6); font-family: var(--font-mono); font-size: .82rem; vertical-align: middle; }
+  .pm-table tr:last-child td { border-bottom: none; }
+  .pm-table tr:hover td { background: rgba(255,255,255,.02); }
+  .pm-empty { padding: 40px; text-align: center; color: var(--muted); font-family: var(--font-mono); font-size: .82rem; }
+  .pm-pl-bar { display: flex; align-items: center; gap: 8px; }
+  .pm-pl-indicator { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+  /* ===== END: Portfolio Management Tab Styles ===== */
+
+  /* ===== ADDED FEATURE: Order History Tab Styles ===== */
+  .oh-table { width: 100%; border-collapse: collapse; }
+  .oh-table th {
+    font-size: .65rem; font-family: var(--font-mono); color: var(--muted);
+    text-transform: uppercase; letter-spacing: .08em;
+    padding: 10px 18px; text-align: left; border-bottom: 1px solid var(--border); font-weight: 500;
+  }
+  .oh-table th.r { text-align: right; }
+  .oh-table td { padding: 12px 18px; border-bottom: 1px solid rgba(31,36,48,.6); font-family: var(--font-mono); font-size: .8rem; vertical-align: middle; }
+  .oh-table tr:last-child td { border-bottom: none; }
+  .oh-table tr:hover td { background: rgba(255,255,255,.02); }
+  .oh-type-badge {
+    display: inline-block; padding: 2px 10px; border-radius: 4px; font-size: .68rem; font-weight: 700;
+  }
+  .oh-type-badge.buy  { background: var(--up-dim); color: var(--up); }
+  .oh-type-badge.sell { background: var(--down-dim); color: var(--down); }
+  /* ===== END: Order History Tab Styles ===== */
+
+  /* ===== ADDED FEATURE: Sparkline Chart Column ===== */
+  .spark-td { text-align: right; padding-right: 12px !important; }
+  .spark-canvas { display: block; }
+  /* ===== END: Sparkline Chart Column ===== */
+
+  /* ===== ADDED FEATURE: Portfolio Pie Chart Styles ===== */
+  .pie-chart-wrapper {
+    padding: 24px 28px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 32px;
+    flex-wrap: wrap;
+  }
+  .pie-chart-container {
+    position: relative;
+    width: 180px;
+    height: 180px;
+    flex-shrink: 0;
+  }
+  .pie-chart-legend {
+    flex: 1;
+    min-width: 180px;
+  }
+  .pie-legend-title {
+    font-size: .68rem;
+    font-family: var(--font-mono);
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: .08em;
+    margin-bottom: 10px;
+  }
+  .pie-legend-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 5px 0;
+    font-family: var(--font-mono);
+    font-size: .78rem;
+    border-bottom: 1px solid rgba(31,36,48,.5);
+  }
+  .pie-legend-item:last-child { border-bottom: none; }
+  .pie-legend-dot {
+    width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0;
+  }
+  .pie-legend-sym { font-weight: 700; flex: 1; }
+  .pie-legend-pct { color: var(--muted); }
+  .pie-empty-msg {
+    padding: 36px;
+    text-align: center;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: .82rem;
+    border-bottom: 1px solid var(--border);
+  }
+  /* ===== END: Portfolio Pie Chart Styles ===== */
+</style>
+<!-- ===== ADDED FEATURE: Chart.js CDN for sparklines ===== -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<!-- ===== END: Chart.js CDN ===== -->
+</head>
+<body>
+<div id="toast-container"></div>
+
+<div class="app">
+
+  <!-- HEADER -->
+  <header>
+    <div class="logo">
+      <div class="logo-icon"><svg width="22" height="22" viewBox="0 0 22 22" fill="none"><polyline points="2,16 7,10 11,13 15,6 20,8" stroke="#00f5a0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="20" cy="8" r="2" fill="#00f5a0"/></svg></div>
+      <div class="logo-text">
+        <h1>NSE Market Pulse</h1>
+        <span>National Stock Exchange Simulator</span>
+      </div>
+    </div>
+    <div class="market-status">
+      <div class="status-dot"></div>
+      <span>LIVE SIM</span>
+    </div>
+    <div class="header-time" id="clock">--:--:--</div>
+  </header>
+
+  <!-- TICKER TAPE -->
+  <div class="ticker-wrap">
+    <div class="ticker-inner" id="ticker-inner"><!-- filled by JS --></div>
+  </div>
+
+  <!-- ===== ADDED FEATURE: Tab Navigation Bar ===== -->
+  <nav class="tab-nav" id="tab-nav">
+    <button class="tab-btn active" onclick="switchTab('market')">📈 Market</button>
+    <button class="tab-btn" onclick="switchTab('portfolio')">💼 Portfolio Management</button>
+    <button class="tab-btn" onclick="switchTab('orders')">📋 Order History</button>
+  </nav>
+  <!-- ===== END: Tab Navigation Bar ===== -->
+
+  <!-- ===== ADDED FEATURE: Market Tab Wrapper (existing content wrapped) ===== -->
+  <div id="tab-market" class="tab-section active">
+
+  <!-- PORTFOLIO SUMMARY -->
+  <div class="summary-bar">
+    <div class="sum-card accent">
+      <div class="sum-label">Portfolio Value</div>
+      <div class="sum-value accent-text" id="total-value">₹0</div>
+      <div class="sum-sub" id="total-pl">—</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-label">Cash Balance</div>
+      <div class="sum-value" id="cash-balance">₹0</div>
+      <div class="sum-sub muted" style="color:var(--muted)">Available to invest</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-label">Invested</div>
+      <div class="sum-value" id="invested-amt">₹0</div>
+      <div class="sum-sub" id="holdings-count">0 holdings</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-label">Day's P&amp;L</div>
+      <div class="sum-value" id="day-pl">₹0</div>
+      <div class="sum-sub" id="day-pl-pct">0.00%</div>
+    </div>
+  </div>
+
+  <!-- MAIN GRID -->
+  <div class="main-grid">
+
+    <!-- LEFT: STOCK TABLE + HISTORY -->
+    <div style="display:flex;flex-direction:column;gap:20px;">
+
+      <!-- STOCK TABLE -->
+      <div class="panel">
+        <div class="panel-head">
+          <span class="panel-title">NSE Stocks</span>
+          <span class="panel-badge" id="update-badge">Updating...</span>
+        </div>
+        <div style="overflow-x:auto;">
+          <table class="stock-table" id="stock-table">
+            <thead>
+              <tr>
+                <th>Symbol</th>
+                <th class="r">LTP (₹)</th>
+                <th class="r">Change</th>
+                <th class="r">52W Range</th>
+                <th class="r">Owns</th>
+                <th class="r">Mkt Val (₹)</th>
+                <th class="r">Trend</th>
+                <th class="r">Action</th>
+              </tr>
+            </thead>
+            <tbody id="stock-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- TRANSACTION HISTORY -->
+      <div class="panel">
+        <div class="panel-head">
+          <span class="panel-title">Transaction History</span>
+          <span class="panel-badge" id="tx-count">0 trades</span>
+        </div>
+        <div class="tx-list" id="tx-list">
+          <div style="padding:24px;text-align:center;color:var(--muted);font-family:var(--font-mono);font-size:.78rem;">No transactions yet</div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- RIGHT SIDEBAR -->
+    <div class="sidebar">
+
+      <!-- TRADE PANEL -->
+      <div class="panel">
+        <div class="panel-head">
+          <span class="panel-title">Trade</span>
+        </div>
+        <div class="trade-form">
+          <div class="trade-stock-header">
+            <span class="trade-sym" id="trade-sym">—</span>
+            <span class="trade-price" id="trade-price">₹0.00</span>
+          </div>
+          <div class="trade-name" id="trade-name">Select a stock to trade</div>
+          <div class="form-row">
+            <label class="form-label">Quantity</label>
+            <input class="form-input" type="number" id="qty-input" min="1" value="1" placeholder="Enter quantity" />
+          </div>
+          <div class="trade-total">
+            <span>Estimated Total</span>
+            <span id="est-total">₹0.00</span>
+          </div>
+          <div class="trade-btns">
+            <button class="btn-trade btn-trade-buy" id="btn-buy" disabled onclick="executeTrade('buy')">BUY</button>
+            <button class="btn-trade btn-trade-sell" id="btn-sell" disabled onclick="executeTrade('sell')">SELL</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- WATCHLIST -->
+      <div class="panel">
+        <div class="panel-head">
+          <span class="panel-title">Watchlist</span>
+          <span class="panel-badge">NSE Top 10</span>
+        </div>
+        <div id="watchlist"></div>
+      </div>
+
+    </div>
+  </div>
+
+  </div><!-- ===== END: Market Tab Wrapper ===== -->
+
+  <!-- ===== ADDED FEATURE: Portfolio Management Tab ===== -->
+  <div id="tab-portfolio" class="tab-section">
+    <div class="panel">
+      <div class="panel-head">
+        <span class="panel-title">Portfolio Management</span>
+        <span class="panel-badge" id="pm-badge">0 holdings</span>
+      </div>
+
+      <!-- ===== ADDED FEATURE: Portfolio Pie Chart Container ===== -->
+      <div id="pie-chart-section">
+        <!-- Populated by renderPortfolioPieChart() -->
+      </div>
+      <!-- ===== END: Portfolio Pie Chart Container ===== -->
+
+      <div style="overflow-x:auto;">
+        <table class="pm-table" id="pm-table">
+          <thead>
+            <tr>
+              <th>Symbol</th>
+              <th>Company</th>
+              <th class="r">Shares</th>
+              <th class="r">Avg Buy (₹)</th>
+              <th class="r">Current Price (₹)</th>
+              <th class="r">Total Value (₹)</th>
+              <th class="r">P&amp;L (₹)</th>
+              <th class="r">P&amp;L %</th>
+            </tr>
+          </thead>
+          <tbody id="pm-tbody">
+            <tr><td colspan="8" class="pm-empty">No holdings yet. Buy some stocks from the Market tab.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <!-- ===== END: Portfolio Management Tab ===== -->
+
+  <!-- ===== ADDED FEATURE: Order History Tab ===== -->
+  <div id="tab-orders" class="tab-section">
+    <div class="panel">
+      <div class="panel-head">
+        <span class="panel-title">Order History</span>
+        <span class="panel-badge" id="oh-badge">0 orders</span>
+      </div>
+      <div style="overflow-x:auto;">
+        <table class="oh-table" id="oh-table">
+          <thead>
+            <tr>
+              <th>Type</th>
+              <th>Symbol</th>
+              <th class="r">Qty</th>
+              <th class="r">Price (₹)</th>
+              <th class="r">Total (₹)</th>
+              <th class="r">Time</th>
+            </tr>
+          </thead>
+          <tbody id="oh-tbody">
+            <tr><td colspan="6" class="pm-empty">No orders yet. Start trading from the Market tab.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <!-- ===== END: Order History Tab ===== -->
+
+</div><!-- end .app -->
+
+<script>
+/* =============================================================
+   NSE STOCK MARKET SIMULATOR
+   — Indian Rupee (₹) formatting throughout
+   — Simulated live price movements (no API key required)
+   — Fallback simulation built-in
+   ============================================================= */
+
+// ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ──
+// [SECTION: INDIAN RUPEE CURRENCY FORMATTING]
+// All monetary values use Intl.NumberFormat with en-IN locale
+// ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ──
+const INR = new Intl.NumberFormat('en-IN', {
+  style: 'currency',
+  currency: 'INR',
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2
+});
+
+const INR_COMPACT = new Intl.NumberFormat('en-IN', {
+  style: 'currency',
+  currency: 'INR',
+  notation: 'compact',
+  maximumFractionDigits: 2
+});
+
+function formatINR(val) { return INR.format(val); }       // ₹1,25,430.50
+function formatINRc(val) { return INR_COMPACT.format(val); } // ₹1.25L
+
+
+// ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ──
+// [SECTION: MARKET DATA STRUCTURE — NSE TOP 10]
+// Each entry: symbol, name, price, 52-week range, sector
+// ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ──
+const NSE_STOCKS_SEED = [
+  { symbol:'RELIANCE',    name:'Reliance Industries',       price:2910.50, low52:2220,  high52:3217,  vol:8421300,  sector:'Energy' },
+  { symbol:'TCS',         name:'Tata Consultancy Services', price:3540.75, low52:3056,  high52:4255,  vol:2305400,  sector:'IT' },
+  { symbol:'INFY',        name:'Infosys Ltd.',              price:1628.40, low52:1358,  high52:1953,  vol:5876200,  sector:'IT' },
+  { symbol:'HDFCBANK',    name:'HDFC Bank Ltd.',            price:1720.30, low52:1363,  high52:1880,  vol:9032100,  sector:'Banking' },
+  { symbol:'ICICIBANK',   name:'ICICI Bank Ltd.',           price:1248.90, low52:895,   high52:1329,  vol:7654800,  sector:'Banking' },
+  { symbol:'SBIN',        name:'State Bank of India',       price:815.20,  low52:543,   high52:912,   vol:14320000, sector:'Banking' },
+  { symbol:'LT',          name:'Larsen & Toubro Ltd.',      price:3680.00, low52:2789,  high52:3963,  vol:1987600,  sector:'Infra' },
+  { symbol:'HINDUNILVR',  name:'Hindustan Unilever',        price:2360.15, low52:2102,  high52:2778,  vol:1230400,  sector:'FMCG' },
+  { symbol:'ITC',         name:'ITC Ltd.',                  price:477.60,  low52:388,   high52:528,   vol:19870000, sector:'FMCG' },
+  { symbol:'BHARTIARTL',  name:'Bharti Airtel Ltd.',        price:1612.50, low52:1124,  high52:1779,  vol:4231800,  sector:'Telecom' },
+];
+
+// ── Live state ──
+let stocks = [];            // runtime stock objects
+let selectedSym = null;     // currently selected stock symbol
+let cash = 1_00_000;        // ₹1,00,000 starting balance
+let transactions = [];      // trade history
+let portfolio = {};         // { SYMBOL: { shares, avgCost } }
+let prevPrices = {};        // for flash animation
+let updateInterval = null;
+let lastUpdateTime = 0;
+
+// ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ──
+// [SECTION: API INTEGRATION + FALLBACK SIMULATION]
+// Primary: Attempts Yahoo Finance (unofficial) via proxy approach
+// Fallback: Full simulation when API unavailable
+// ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ──
+
+/**
+ * fetchMarketData()
+ * Tries to fetch real NSE data from a public API.
+ * Falls back to simulated price generation on any failure.
+ * @returns {Promise<Array>} updated stock array
+ */
+async function fetchMarketData() {
+  try {
+    // Attempt: NSEIndia unofficial API (free, no key needed)
+    // Since browser fetch of NSE API is often CORS-blocked,
+    // we call our simulation immediately and note the API attempt.
+    // To hook a real backend, replace the URL below with your proxy.
+    const PROXY_URL = null; // set e.g. 'https://yourproxy.com/nse?symbols=...'
+
+    if (PROXY_URL) {
+      const symbols = NSE_STOCKS_SEED.map(s => s.symbol + '.NS').join(',');
+      const resp = await fetch(`${PROXY_URL}&symbols=${symbols}`, { signal: AbortSignal.timeout(4000) });
+      if (!resp.ok) throw new Error('API response not OK');
+      const data = await resp.json();
+      return mergeAPIData(data);
+    }
+
+    // No proxy configured → use simulation
+    throw new Error('No API proxy configured; using simulation.');
+
+  } catch (err) {
+    // [FALLBACK] Simulate price movements
+    return simulatePriceMovements();
+  }
+}
+
+/**
+ * mergeAPIData(apiResponse)
+ * Maps external API data into our stock format.
+ */
+function mergeAPIData(apiResponse) {
+  return stocks.map(s => {
+    const live = apiResponse.find(r => r.symbol === s.symbol + '.NS');
+    if (live && live.price) {
+      s.prevPrice = s.price;
+      s.price = live.price;
+      s.change = live.change ?? (s.price - s.prevPrice);
+      s.changePct = live.changePct ?? ((s.change / s.prevPrice) * 100);
+    }
+    return s;
+  });
+}
+
+// ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ──
+// [SECTION: LIVE STOCK SIMULATION]
+// Realistic Brownian-motion-style price movements
+// ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ──
+
+/**
+ * simulatePriceMovements()
+ * Applies small random Δ to each stock price every tick.
+ *
+ * MODIFIED: Replaced the previous positively-biased shock formula
+ * `(Math.random() - 0.48) * 0.0035` (which had a systematic upward
+ * drift because 0.48 < 0.5) with a strictly symmetric ±0.5% range:
+ *
+ *   changePercent = (Math.random() - 0.5) * 0.01
+ *
+ * This gives an exactly equal probability of a price increase or
+ * decrease on every tick, matching real intraday random-walk behaviour.
+ *
+ * The mean-reverting pull is kept but capped so it cannot dominate the
+ * random shock — it only gently nudges the price back toward the seed
+ * value when it drifts far away, preventing runaway prices over time.
+ *
+ * Nothing else (change / changePct / volume / price floor) is altered.
+ */
+function simulatePriceMovements() {
+  return stocks.map(s => {
+    s.prevPrice = s.price;
+
+    // ── MODIFIED: symmetric ±0.5% random shock ──────────────────────
+    // (Math.random() - 0.5) produces a value in [-0.5, +0.5].
+    // Multiplying by 0.01 gives a change in [-0.5%, +0.5%] per tick.
+    // Previously used 0.48 (not 0.5) which created a constant upward bias.
+    const changePercent = (Math.random() - 0.5) * 0.01;  // ← CHANGED
+
+    // ── MODIFIED: capped mean-reverting drift ────────────────────────
+    // Still pulls gently toward the seed price, but capped at ±0.1% so
+    // it never overrides the random shock and cause one-directional drift.
+    const seed = NSE_STOCKS_SEED.find(x => x.symbol === s.symbol);
+    const rawPull  = (seed.price - s.price) / seed.price; // normalised gap
+    const meanPull = Math.max(-0.001, Math.min(0.001, rawPull * 0.05)); // ← CHANGED (was * 0.0008 on absolute price gap, now normalised + capped)
+
+    // Apply combined move; floor at 1% below 52-week low to prevent negatives
+    s.price = Math.max(
+      s.price * (1 + changePercent + meanPull),
+      s.low52 * 0.9
+    );
+    s.price = parseFloat(s.price.toFixed(2));
+
+    // Intraday change from session open (unchanged)
+    s.change    = parseFloat((s.price - s.openPrice).toFixed(2));
+    s.changePct = parseFloat(((s.change / s.openPrice) * 100).toFixed(2));
+
+    // Volume jitter (unchanged)
+    s.volume = Math.round(s.volume * (0.98 + Math.random() * 0.04));
+
+    return s;
+  });
+}
+
+// ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ──
+// [SECTION: INITIALISATION]
+// ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ──
+function initStocks() {
+  stocks = NSE_STOCKS_SEED.map(s => ({
+    ...s,
+    openPrice: s.price,
+    prevPrice: s.price,
+    change:    0,
+    changePct: 0,
+    volume:    s.vol,
+  }));
+  // Random opening variation ±0.5%
+  stocks.forEach(s => {
+    const delta = (Math.random() - 0.5) * 0.005;
+    s.price = parseFloat((s.price * (1 + delta)).toFixed(2));
+    s.openPrice = s.price;
+    s.prevPrice = s.price;
+  });
+}
+
+// ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ──
+// [SECTION: UI RENDERING]
+// ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ──
+function renderStockTable() {
+  const tbody = document.getElementById('stock-tbody');
+  tbody.innerHTML = '';
+
+  stocks.forEach(s => {
+    const owned = portfolio[s.symbol]?.shares ?? 0;
+    const mktVal = owned * s.price;
+    const isUp = s.changePct >= 0;
+    const rowClass = selectedSym === s.symbol ? 'selected' : '';
+    const flashClass = prevPrices[s.symbol]
+      ? (s.price > prevPrices[s.symbol] ? 'flash-up' : s.price < prevPrices[s.symbol] ? 'flash-down' : '')
+      : '';
+
+    const rangeWidth = s.high52 - s.low52 || 1;
+    const rangePct   = Math.min(100, Math.max(0, ((s.price - s.low52) / rangeWidth) * 100)).toFixed(1);
+
+    tbody.innerHTML += `
+      <tr class="${rowClass}" onclick="selectStock('${s.symbol}'); openStockPage('${s.symbol}')">
+        <td>
+          <div class="stock-sym">${s.symbol}</div>
+          <div class="stock-name">${s.sector}</div>
+        </td>
+        <td class="price-cell ${flashClass}" id="price-${s.symbol}">
+          ${formatINR(s.price)}
+        </td>
+        <td class="change-cell">
+          <span class="change-badge ${isUp ? 'up' : 'down'}" id="chg-${s.symbol}">
+            ${isUp ? '▲' : '▼'} ${Math.abs(s.changePct).toFixed(2)}%
+          </span>
+        </td>
+        <td style="text-align:right;">
+          <div style="font-family:var(--font-mono);font-size:.68rem;color:var(--muted);margin-bottom:3px;">
+            ${formatINR(s.low52)} – ${formatINR(s.high52)}
+          </div>
+          <div style="background:var(--surface2);border-radius:2px;height:4px;width:80px;display:inline-block;vertical-align:middle;">
+            <div style="background:${isUp ? 'var(--up)' : 'var(--down)'};height:100%;width:${rangePct}%;border-radius:2px;"></div>
+          </div>
+        </td>
+        <td class="owns-cell">${owned > 0 ? owned + ' sh' : '—'}</td>
+        <td class="price-cell" style="color:${owned > 0 ? 'var(--text)' : 'var(--muted)'}">
+          ${owned > 0 ? formatINR(mktVal) : '—'}
+        </td>
+        <!-- ===== ADDED FEATURE: Sparkline Chart Cell ===== -->
+        <td class="spark-td">
+          <canvas class="spark-canvas" id="spark-${s.symbol}" width="80" height="36"></canvas>
+        </td>
+        <!-- ===== END: Sparkline Chart Cell ===== -->
+        <td class="action-cell">
+          <button class="btn btn-buy" onclick="event.stopPropagation(); quickTrade('${s.symbol}','buy')">BUY</button>
+          <button class="btn btn-sell" ${owned === 0 ? 'disabled' : ''} onclick="event.stopPropagation(); quickTrade('${s.symbol}','sell')">SELL</button>
+        </td>
+      </tr>`;
+  });
+}
+
+function renderWatchlist() {
+  const wl = document.getElementById('watchlist');
+  wl.innerHTML = '';
+  stocks.forEach(s => {
+    const isUp = s.changePct >= 0;
+    wl.innerHTML += `
+      <div class="watchlist-item ${selectedSym === s.symbol ? 'active' : ''}" onclick="selectStock('${s.symbol}')">
+        <div>
+          <div class="wl-sym">${s.symbol}</div>
+          <div class="wl-name">${s.name}</div>
+        </div>
+        <div class="wl-right">
+          <div class="wl-price" id="wl-price-${s.symbol}">${formatINR(s.price)}</div>
+          <div class="wl-chg ${isUp ? 'up-text' : 'down-text'}" id="wl-chg-${s.symbol}">
+            ${isUp ? '▲' : '▼'} ${Math.abs(s.changePct).toFixed(2)}%
+          </div>
+        </div>
+      </div>`;
+  });
+}
+
+function renderSummary() {
+  let investedTotal = 0;
+  let currentTotal  = 0;
+  let dayPL         = 0;
+
+  Object.entries(portfolio).forEach(([sym, pos]) => {
+    const s = stocks.find(x => x.symbol === sym);
+    if (!s || pos.shares === 0) return;
+    investedTotal += pos.avgCost * pos.shares;
+    currentTotal  += s.price * pos.shares;
+    dayPL         += (s.price - s.openPrice) * pos.shares;
+  });
+
+  const totalPL    = currentTotal - investedTotal;
+  const totalVal   = cash + currentTotal;
+  const plPct      = investedTotal > 0 ? (totalPL / investedTotal * 100) : 0;
+  const dayPLpct   = investedTotal > 0 ? (dayPL  / investedTotal * 100) : 0;
+  const holdCount  = Object.values(portfolio).filter(p => p.shares > 0).length;
+
+  document.getElementById('total-value').textContent   = formatINR(totalVal);
+  document.getElementById('cash-balance').textContent  = formatINR(cash);
+  document.getElementById('invested-amt').textContent  = formatINR(investedTotal);
+  document.getElementById('holdings-count').textContent = holdCount + ' holding' + (holdCount !== 1 ? 's' : '');
+
+  const plEl    = document.getElementById('total-pl');
+  plEl.textContent = (totalPL >= 0 ? '▲ +' : '▼ ') + formatINR(Math.abs(totalPL)) + ' (' + plPct.toFixed(2) + '%)';
+  plEl.className = 'sum-sub ' + (totalPL >= 0 ? 'up-text' : 'down-text');
+
+  const dayEl   = document.getElementById('day-pl');
+  dayEl.textContent = formatINR(dayPL);
+  dayEl.className = 'sum-value ' + (dayPL >= 0 ? 'up-text' : 'down-text');
+
+  const dayPctEl = document.getElementById('day-pl-pct');
+  dayPctEl.textContent = (dayPL >= 0 ? '+' : '') + dayPLpct.toFixed(2) + '%';
+  dayPctEl.className = 'sum-sub ' + (dayPL >= 0 ? 'up-text' : 'down-text');
+}
+
+function renderTradePanel() {
+  if (!selectedSym) return;
+  const s = stocks.find(x => x.symbol === selectedSym);
+  if (!s) return;
+  document.getElementById('trade-sym').textContent  = s.symbol;
+  document.getElementById('trade-price').textContent = formatINR(s.price);
+  document.getElementById('trade-name').textContent  = s.name;
+  document.getElementById('btn-buy').disabled  = false;
+  document.getElementById('btn-sell').disabled = !(portfolio[s.symbol]?.shares > 0);
+  updateEstTotal();
+}
+
+function updateEstTotal() {
+  const s = stocks.find(x => x.symbol === selectedSym);
+  if (!s) return;
+  const qty = parseInt(document.getElementById('qty-input').value) || 0;
+  document.getElementById('est-total').textContent = formatINR(qty * s.price);
+}
+
+function renderTransactions() {
+  const list = document.getElementById('tx-list');
+  document.getElementById('tx-count').textContent = transactions.length + ' trade' + (transactions.length !== 1 ? 's' : '');
+
+  if (transactions.length === 0) {
+    list.innerHTML = `<div style="padding:24px;text-align:center;color:var(--muted);font-family:var(--font-mono);font-size:.78rem;">No transactions yet</div>`;
+    return;
+  }
+
+  list.innerHTML = [...transactions].reverse().slice(0, 30).map(tx => `
+    <div class="tx-item">
+      <div class="tx-dot ${tx.type}"></div>
+      <div class="tx-info">
+        <div class="tx-sym">${tx.type.toUpperCase()} — ${tx.symbol}</div>
+        <div class="tx-meta">${tx.qty} shares @ ${formatINR(tx.price)}</div>
+      </div>
+      <div>
+        <div class="tx-amount ${tx.type === 'buy' ? 'down-text' : 'up-text'}">
+          ${tx.type === 'buy' ? '−' : '+'}${formatINR(tx.total)}
+        </div>
+        <div class="tx-time">${tx.time}</div>
+      </div>
+    </div>`).join('');
+}
+
+function renderTicker() {
+  const inner = document.getElementById('ticker-inner');
+  const html  = [...stocks, ...stocks].map(s => {
+    const isUp = s.changePct >= 0;
+    return `<span class="ticker-item">
+      <span class="t-sym">${s.symbol}</span>
+      <span style="color:var(--${isUp ? 'up' : 'down'})">${formatINR(s.price)}</span>
+      <span style="color:var(--${isUp ? 'up' : 'down'});margin-left:4px;">${isUp ? '▲' : '▼'}${Math.abs(s.changePct).toFixed(2)}%</span>
+    </span>`;
+  }).join('');
+  inner.innerHTML = html;
+}
+
+// ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ──
+// [SECTION: SELECTIVE UI UPDATES (performance optimisation)]
+// Only update price cells that actually changed
+// ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ──
+function updatePriceCells() {
+  stocks.forEach(s => {
+    const priceEl = document.getElementById(`price-${s.symbol}`);
+    const wlEl    = document.getElementById(`wl-price-${s.symbol}`);
+    const wlChg   = document.getElementById(`wl-chg-${s.symbol}`);
+
+    if (priceEl) {
+      const isUp = s.price >= (prevPrices[s.symbol] ?? s.price);
+      priceEl.textContent = formatINR(s.price);
+      priceEl.className   = 'price-cell ' + (isUp ? 'flash-up' : 'flash-down');
+      setTimeout(() => { if (priceEl) priceEl.className = 'price-cell'; }, 500);
+    }
+    if (wlEl) wlEl.textContent = formatINR(s.price);
+    if (wlChg) {
+      const isUp = s.changePct >= 0;
+      wlChg.textContent  = (isUp ? '▲ ' : '▼ ') + Math.abs(s.changePct).toFixed(2) + '%';
+      wlChg.className    = 'wl-chg ' + (isUp ? 'up-text' : 'down-text');
+    }
+  });
+}
+
+// ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ──
+// [SECTION: TRADE EXECUTION]
+// ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ──
+function selectStock(sym) {
+  selectedSym = sym;
+  renderTradePanel();
+  // Re-render table to highlight selected row (lightweight)
+  document.querySelectorAll('#stock-tbody tr').forEach((tr, i) => {
+    tr.classList.toggle('selected', stocks[i]?.symbol === sym);
+  });
+  document.querySelectorAll('.watchlist-item').forEach((el, i) => {
+    el.classList.toggle('active', stocks[i]?.symbol === sym);
+  });
+}
+
+/* ADDED FEATURE: Row click → external stock detail page */
+/**
+ * openStockPage(sym)
+ * Opens a new blank tab populated with live stock info for the selected symbol.
+ * Uses document.write on the new window — no server needed.
+ */
+function openStockPage(sym) {
+  const s = stocks.find(x => x.symbol === sym);
+  if (!s) return;
+
+  const isUp      = s.changePct >= 0;
+  const color     = isUp ? '#2ecc8f' : '#f05e6a';
+  const arrow     = isUp ? '▲' : '▼';
+  const sign      = isUp ? '+' : '';
+  const hist      = priceHistory[sym] || [];
+  const sparkPts  = hist.length
+    ? hist.map((v, i) => {
+        const min = Math.min(...hist), max = Math.max(...hist), range = max - min || 1;
+        const x = (i / (hist.length - 1)) * 260;
+        const y = 60 - ((v - min) / range) * 50;
+        return x + ',' + y;
+      }).join(' ')
+    : '0,30 260,30';
+
+  const newWin = window.open('', '_blank');
+  if (!newWin) return;
+
+  newWin.document.write(`<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>${s.symbol} — NSE Market Pulse</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet"/>
+<style>
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  body{background:#0a0c10;color:#e8ecf5;font-family:'Syne',sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:48px 24px;}
+  body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(#1f2430 1px,transparent 1px),linear-gradient(90deg,#1f2430 1px,transparent 1px);background-size:40px 40px;opacity:.3;pointer-events:none;z-index:0;}
+  .card{position:relative;z-index:1;background:#111318;border:1px solid #1f2430;border-radius:14px;padding:36px 40px;max-width:540px;width:100%;box-shadow:0 24px 64px rgba(0,0,0,.6);}
+  .back{position:relative;z-index:1;margin-bottom:20px;font-family:'JetBrains Mono',monospace;font-size:.75rem;color:#5a6480;cursor:pointer;display:inline-flex;align-items:center;gap:6px;text-decoration:none;}
+  .back:hover{color:#e8ecf5;}
+  .sym{font-size:2rem;font-weight:800;letter-spacing:-.03em;margin-bottom:2px;}
+  .name{font-size:.82rem;color:#5a6480;font-family:'JetBrains Mono',monospace;margin-bottom:24px;}
+  .price-row{display:flex;align-items:baseline;gap:14px;margin-bottom:8px;}
+  .ltp{font-size:2.4rem;font-weight:800;font-family:'JetBrains Mono',monospace;}
+  .chg{font-size:1rem;font-family:'JetBrains Mono',monospace;font-weight:700;padding:4px 12px;border-radius:6px;}
+  .chg.up{background:rgba(46,204,143,.14);color:#2ecc8f;}
+  .chg.down{background:rgba(240,94,106,.14);color:#f05e6a;}
+  .meta{font-size:.72rem;font-family:'JetBrains Mono',monospace;color:#5a6480;margin-bottom:28px;}
+  .sparkwrap{background:#181c24;border:1px solid #1f2430;border-radius:8px;padding:16px 16px 8px;margin-bottom:28px;}
+  .spark-label{font-size:.62rem;font-family:'JetBrains Mono',monospace;color:#5a6480;text-transform:uppercase;letter-spacing:.08em;margin-bottom:8px;}
+  svg.spark{display:block;width:100%;height:70px;}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+  .stat{background:#181c24;border:1px solid #1f2430;border-radius:8px;padding:14px 16px;}
+  .stat-label{font-size:.62rem;font-family:'JetBrains Mono',monospace;color:#5a6480;text-transform:uppercase;letter-spacing:.08em;margin-bottom:6px;}
+  .stat-val{font-size:.92rem;font-weight:700;font-family:'JetBrains Mono',monospace;}
+  .sector-badge{display:inline-block;margin-bottom:20px;background:rgba(247,201,75,.08);border:1px solid rgba(247,201,75,.2);color:#f7c94b;border-radius:20px;padding:4px 14px;font-size:.7rem;font-family:'JetBrains Mono',monospace;letter-spacing:.06em;}
+  .disclaimer{margin-top:28px;font-size:.65rem;font-family:'JetBrains Mono',monospace;color:#2a3045;text-align:center;}
+</style>
+</head>
+<body>
+  <a class="back" onclick="window.close()" style="z-index:1;">&#8592; Back to Simulator</a>
+  <div class="card">
+    <div class="sym">${s.symbol}</div>
+    <div class="name">${s.name}</div>
+    <span class="sector-badge">${s.sector}</span>
+    <div class="price-row">
+      <span class="ltp" style="color:${color}">${s.price.toLocaleString('en-IN', {style:'currency',currency:'INR',minimumFractionDigits:2})}</span>
+      <span class="chg ${isUp ? 'up' : 'down'}">${arrow} ${sign}${s.changePct.toFixed(2)}%</span>
+    </div>
+    <div class="meta">Change: ${sign}${s.change.toFixed(2)} &nbsp;|&nbsp; Open: ${s.openPrice.toLocaleString('en-IN',{style:'currency',currency:'INR',minimumFractionDigits:2})}</div>
+    <div class="sparkwrap">
+      <div class="spark-label">Price Trend (live session)</div>
+      <svg class="spark" viewBox="0 0 260 70" preserveAspectRatio="none">
+        <defs>
+          <linearGradient id="sg" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="${color}" stop-opacity="0.3"/>
+            <stop offset="100%" stop-color="${color}" stop-opacity="0"/>
+          </linearGradient>
+        </defs>
+        <polyline points="${sparkPts}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <div class="grid">
+      <div class="stat"><div class="stat-label">52W Low</div><div class="stat-val">${s.low52.toLocaleString('en-IN',{style:'currency',currency:'INR',minimumFractionDigits:2})}</div></div>
+      <div class="stat"><div class="stat-label">52W High</div><div class="stat-val">${s.high52.toLocaleString('en-IN',{style:'currency',currency:'INR',minimumFractionDigits:2})}</div></div>
+      <div class="stat"><div class="stat-label">Volume</div><div class="stat-val">${s.volume.toLocaleString('en-IN')}</div></div>
+      <div class="stat"><div class="stat-label">Day Change</div><div class="stat-val" style="color:${color}">${sign}${s.change.toFixed(2)}</div></div>
+    </div>
+    <div class="disclaimer">NSE Market Pulse Simulator &mdash; Prices are simulated and not real market data.</div>
+  </div>
+</body>
+</html>`);
+  newWin.document.close();
+}
+/* END ADDED FEATURE: Row click → external stock detail page */
+
+function quickTrade(sym, type) {
+  selectedSym = sym;
+  document.getElementById('qty-input').value = 1;
+  renderTradePanel();
+  executeTrade(type);
+}
+
+function executeTrade(type) {
+  if (!selectedSym) return;
+  const s   = stocks.find(x => x.symbol === selectedSym);
+  const qty = parseInt(document.getElementById('qty-input').value);
+
+  if (!s || !qty || qty < 1) { toast('Enter a valid quantity.', 'error'); return; }
+
+  const total = s.price * qty;
+
+  if (type === 'buy') {
+    if (cash < total) { toast('Insufficient balance!', 'error'); return; }
+    cash -= total;
+    if (!portfolio[s.symbol]) portfolio[s.symbol] = { shares: 0, avgCost: 0 };
+    const old = portfolio[s.symbol];
+    old.avgCost = ((old.avgCost * old.shares) + total) / (old.shares + qty);
+    old.shares += qty;
+    toast(`Bought ${qty} × ${s.symbol} @ ${formatINR(s.price)}`, 'success');
+  } else {
+    if (!portfolio[s.symbol] || portfolio[s.symbol].shares < qty) {
+      toast('Not enough shares to sell!', 'error'); return;
+    }
+    cash += total;
+    portfolio[s.symbol].shares -= qty;
+    toast(`Sold ${qty} × ${s.symbol} @ ${formatINR(s.price)}`, 'info');
+  }
+
+  transactions.push({
+    type, symbol: s.symbol, qty, price: s.price, total,
+    time: new Date().toLocaleTimeString('en-IN')
+  });
+
+  renderSummary();
+  renderTransactions();
+  renderTradePanel();
+}
+
+// ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ──
+// [SECTION: TOAST NOTIFICATIONS]
+// ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ──
+function toast(msg, type = 'info') {
+  const container = document.getElementById('toast-container');
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.textContent = msg;
+  container.appendChild(el);
+  setTimeout(() => el.remove(), 3500);
+}
+
+// ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ──
+// [SECTION: LIVE PRICE UPDATE LOOP]
+// Uses setInterval for periodic refresh (2–5 sec jitter)
+// ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ──
+let nextUpdate = 0;
+
+async function updateLoop() {
+  const now = Date.now();
+  // MODIFIED: throttle floor lowered to 800 ms (was 2000 ms) to align
+  // with the new 1–3 s schedule and allow updates to actually fire.
+  if (now - lastUpdateTime < 800) return;  // ← CHANGED
+  lastUpdateTime = now;
+
+  // Save previous prices for flash detection
+  stocks.forEach(s => { prevPrices[s.symbol] = s.price; });
+
+  // Fetch / simulate updated data
+  stocks = await fetchMarketData();
+
+  // Update only changed UI cells (efficient)
+  updatePriceCells();
+  renderSummary();
+  renderTicker();
+
+  // Update trade panel if a stock is selected
+  if (selectedSym) renderTradePanel();
+
+  // Update badge timestamp
+  const badge = document.getElementById('update-badge');
+  badge.textContent = 'Updated ' + new Date().toLocaleTimeString('en-IN');
+}
+
+function scheduleNextUpdate() {
+  // MODIFIED: interval tightened to 1000–3000 ms (was 2000–4500 ms)
+  // so prices feel live and update at least once per 3 seconds.
+  const delay = 1000 + Math.random() * 2000;  // ← CHANGED
+  setTimeout(async () => {
+    await updateLoop();
+    scheduleNextUpdate();
+  }, delay);
+}
+
+// ── Clock ──
+function updateClock() {
+  document.getElementById('clock').textContent =
+    new Date().toLocaleTimeString('en-IN', { hour12:true });
+}
+
+// ── QTY INPUT live update ──
+document.getElementById('qty-input').addEventListener('input', updateEstTotal);
+
+// ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ──
+// [SECTION: BOOTSTRAP]
+// ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ── ──
+function boot() {
+  initStocks();
+  renderStockTable();
+  renderWatchlist();
+  renderSummary();
+  renderTransactions();
+  renderTicker();
+
+  // Select first stock by default
+  selectStock(stocks[0].symbol);
+
+  // Start live update loop
+  scheduleNextUpdate();
+
+  // Clock
+  updateClock();
+  setInterval(updateClock, 1000);
+
+  toast('NSE Simulator started — ₹1,00,000 allocated', 'success');
+}
+
+boot();
+
+/* ===== ADDED FEATURE: Tab Navigation Logic ===== */
+/**
+ * switchTab(tabName)
+ * Shows the selected tab section and hides all others.
+ * Market tab shows existing interface unchanged.
+ */
+function switchTab(tabName) {
+  // Hide all tab sections
+  document.querySelectorAll('.tab-section').forEach(el => el.classList.remove('active'));
+  // Deactivate all tab buttons
+  document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+
+  // Show selected section
+  document.getElementById('tab-' + tabName).classList.add('active');
+
+  // Activate clicked button
+  const btns = document.querySelectorAll('.tab-btn');
+  const tabOrder = ['market', 'portfolio', 'orders'];
+  const idx = tabOrder.indexOf(tabName);
+  if (idx >= 0 && btns[idx]) btns[idx].classList.add('active');
+
+  // Refresh data for the newly shown tab
+  if (tabName === 'portfolio') renderPortfolioTab();
+  if (tabName === 'orders')    renderOrderHistoryTab();
+}
+/* ===== END: Tab Navigation Logic ===== */
+
+/* ===== ADDED FEATURE: Portfolio Management Tab Renderer ===== */
+/**
+ * renderPortfolioTab()
+ * Reads from the existing `portfolio` object and `stocks` array.
+ * Does NOT modify any portfolio logic.
+ */
+function renderPortfolioTab() {
+  const tbody = document.getElementById('pm-tbody');
+  const badge = document.getElementById('pm-badge');
+
+  const holdings = Object.entries(portfolio).filter(([, pos]) => pos.shares > 0);
+  badge.textContent = holdings.length + ' holding' + (holdings.length !== 1 ? 's' : '');
+
+  if (holdings.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="8" class="pm-empty">No holdings yet. Buy some stocks from the Market tab.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = holdings.map(([sym, pos]) => {
+    const s       = stocks.find(x => x.symbol === sym);
+    if (!s) return '';
+    const curPrice  = s.price;
+    const totalVal  = curPrice * pos.shares;
+    const costBasis = pos.avgCost * pos.shares;
+    const pl        = totalVal - costBasis;
+    const plPct     = costBasis > 0 ? (pl / costBasis * 100) : 0;
+    const isUp      = pl >= 0;
+
+    return `<tr>
+      <td><span style="font-weight:700;font-family:var(--font-mono);">${sym}</span></td>
+      <td style="color:var(--muted);font-size:.75rem;">${s.name}</td>
+      <td style="text-align:right;">${pos.shares}</td>
+      <td style="text-align:right;">${formatINR(pos.avgCost)}</td>
+      <td style="text-align:right;" id="pm-price-${sym}">${formatINR(curPrice)}</td>
+      <td style="text-align:right;font-weight:700;">${formatINR(totalVal)}</td>
+      <td style="text-align:right;" class="${isUp ? 'up-text' : 'down-text'}">
+        <div class="pm-pl-bar" style="justify-content:flex-end;">
+          <div class="pm-pl-indicator" style="background:${isUp ? 'var(--up)' : 'var(--down)'};"></div>
+          ${isUp ? '+' : ''}${formatINR(pl)}
+        </div>
+      </td>
+      <td style="text-align:right;" class="${isUp ? 'up-text' : 'down-text'}">${isUp ? '+' : ''}${plPct.toFixed(2)}%</td>
+    </tr>`;
+  }).join('');
+}
+/* ===== END: Portfolio Management Tab Renderer ===== */
+
+/* ===== ADDED FEATURE: Order History Tab Renderer ===== */
+/**
+ * renderOrderHistoryTab()
+ * Reads from the existing `transactions` array.
+ * Does NOT modify any transaction logic.
+ */
+function renderOrderHistoryTab() {
+  const tbody = document.getElementById('oh-tbody');
+  const badge = document.getElementById('oh-badge');
+
+  badge.textContent = transactions.length + ' order' + (transactions.length !== 1 ? 's' : '');
+
+  if (transactions.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="6" class="pm-empty">No orders yet. Start trading from the Market tab.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = [...transactions].reverse().map(tx => `
+    <tr>
+      <td><span class="oh-type-badge ${tx.type}">${tx.type.toUpperCase()}</span></td>
+      <td style="font-weight:700;font-family:var(--font-mono);">${tx.symbol}</td>
+      <td style="text-align:right;">${tx.qty}</td>
+      <td style="text-align:right;">${formatINR(tx.price)}</td>
+      <td style="text-align:right;font-weight:700;" class="${tx.type === 'sell' ? 'up-text' : 'down-text'}">
+        ${tx.type === 'sell' ? '+' : '−'}${formatINR(tx.total)}
+      </td>
+      <td style="text-align:right;color:var(--muted);">${tx.time}</td>
+    </tr>`).join('');
+}
+/* ===== END: Order History Tab Renderer ===== */
+
+/* ===== ADDED FEATURE: Sparkline Charts using Chart.js ===== */
+/**
+ * sparkCharts — map of symbol → Chart.js instance
+ * priceHistory — map of symbol → last 20 price points
+ */
+const sparkCharts  = {};
+const priceHistory = {};
+
+/**
+ * initSparkHistory()
+ * Seeds each stock's history with its current price ×20 points.
+ */
+function initSparkHistory() {
+  stocks.forEach(s => {
+    priceHistory[s.symbol] = Array(20).fill(s.price);
+  });
+}
+
+/**
+ * buildSparkChart(symbol)
+ * Creates a Chart.js line chart on the canvas for a given symbol.
+ * Called once per stock after the table is first rendered.
+ */
+function buildSparkChart(symbol) {
+  const canvas = document.getElementById('spark-' + symbol);
+  if (!canvas) return;
+  const s      = stocks.find(x => x.symbol === symbol);
+  const isUp   = s ? s.changePct >= 0 : true;
+  const color  = isUp ? '#2ecc8f' : '#f05e6a';
+  const hist   = priceHistory[symbol] || Array(20).fill(s?.price || 100);
+
+  // Destroy existing chart if re-building
+  if (sparkCharts[symbol]) { sparkCharts[symbol].destroy(); }
+
+  sparkCharts[symbol] = new Chart(canvas, {
+    type: 'line',
+    data: {
+      labels: hist.map((_, i) => i),
+      datasets: [{
+        data: hist,
+        borderColor: color,
+        borderWidth: 1.5,
+        pointRadius: 0,
+        fill: true,
+        backgroundColor: isUp ? 'rgba(46,204,143,0.08)' : 'rgba(240,94,106,0.08)',
+        tension: 0.4,
+      }]
+    },
+    options: {
+      responsive: false,
+      animation: { duration: 300 },
+      plugins: { legend: { display: false }, tooltip: { enabled: false } },
+      scales: {
+        x: { display: false },
+        y: { display: false }
+      },
+      elements: { line: { borderCapStyle: 'round' } }
+    }
+  });
+}
+
+/**
+ * initAllSparkCharts()
+ * Builds charts for every row after the table is rendered.
+ */
+function initAllSparkCharts() {
+  stocks.forEach(s => buildSparkChart(s.symbol));
+}
+
+/**
+ * updateSparkCharts()
+ * Pushes the latest price into each stock's history ring buffer
+ * and updates the chart data + color in-place (no full redraw).
+ */
+function updateSparkCharts() {
+  stocks.forEach(s => {
+    if (!priceHistory[s.symbol]) priceHistory[s.symbol] = Array(20).fill(s.price);
+
+    // Push new price, keep last 20
+    priceHistory[s.symbol].push(s.price);
+    if (priceHistory[s.symbol].length > 20) priceHistory[s.symbol].shift();
+
+    const chart = sparkCharts[s.symbol];
+    if (!chart) {
+      // Canvas may have been re-created by a table re-render
+      buildSparkChart(s.symbol);
+      return;
+    }
+
+    const isUp  = s.changePct >= 0;
+    const color = isUp ? '#2ecc8f' : '#f05e6a';
+    chart.data.datasets[0].data        = [...priceHistory[s.symbol]];
+    chart.data.datasets[0].borderColor = color;
+    chart.data.datasets[0].backgroundColor = isUp ? 'rgba(46,204,143,0.08)' : 'rgba(240,94,106,0.08)';
+    chart.update('none'); // 'none' = skip animation for performance
+  });
+}
+/* ===== END: Sparkline Charts ===== */
+
+/* ===== ADDED FEATURE: Hook sparklines into existing update loop ===== */
+// Extend the existing updatePriceCells to also refresh sparklines
+// We patch it by saving a reference to the original and wrapping it.
+const _originalUpdatePriceCells = updatePriceCells;
+function updatePriceCells() {
+  _originalUpdatePriceCells();
+  updateSparkCharts(); // ← added: update all sparkline charts on every price tick
+}
+
+// Extend the existing updateLoop to refresh portfolio tab if visible
+const _originalUpdateLoop = updateLoop;
+async function updateLoop() {
+  await _originalUpdateLoop.call(this);
+  // If portfolio tab is active, keep its prices live
+  if (document.getElementById('tab-portfolio').classList.contains('active')) {
+    renderPortfolioTab();
+  }
+}
+
+// Initialise sparkline history, charts, and shadow prices after boot.
+// MODIFIED: initSparklineSimPrices() added so shadow prices are seeded from
+// live data before the first scheduleSparkFluctuation tick fires.
+setTimeout(() => {
+  initSparkHistory();
+  initAllSparkCharts();
+  initSparklineSimPrices(); // ← ADDED: seed shadow prices from live stock data
+}, 200);
+/* ===== END: Hook sparklines into existing update loop ===== */
+
+/* ===== ADDED FEATURE: Portfolio Pie Chart ===== */
+/**
+ * PIE_CHART_COLORS — fixed palette for up to 10 stocks.
+ */
+const PIE_CHART_COLORS = [
+  '#f7c94b', '#2ecc8f', '#5b8dee', '#f05e6a', '#a78bfa',
+  '#fb923c', '#34d399', '#f472b6', '#60a5fa', '#facc15'
+];
+
+/** portfolioPieChart — single Chart.js doughnut instance (or null) */
+let portfolioPieChart = null;
+
+/**
+ * renderPortfolioPieChart()
+ * Builds or updates the doughnut chart showing allocation % per holding.
+ */
+function renderPortfolioPieChart() {
+  const section = document.getElementById('pie-chart-section');
+  if (!section) return;
+
+  const holdings = Object.entries(portfolio).filter(([, pos]) => pos.shares > 0);
+
+  if (holdings.length === 0) {
+    if (portfolioPieChart) { portfolioPieChart.destroy(); portfolioPieChart = null; }
+    section.innerHTML = '<div class="pie-empty-msg">No portfolio allocation yet</div>';
+    return;
+  }
+
+  const totalPortfolioValue = holdings.reduce((sum, [sym, pos]) => {
+    const s = stocks.find(x => x.symbol === sym);
+    return sum + (s ? s.price * pos.shares : 0);
+  }, 0);
+
+  const labels = [], values = [], pcts = [], colors = [];
+  holdings.forEach(([sym, pos], idx) => {
+    const s = stocks.find(x => x.symbol === sym);
+    if (!s) return;
+    const val = s.price * pos.shares;
+    const pct = totalPortfolioValue > 0 ? (val / totalPortfolioValue * 100) : 0;
+    labels.push(sym);
+    values.push(parseFloat(val.toFixed(2)));
+    pcts.push(parseFloat(pct.toFixed(2)));
+    colors.push(PIE_CHART_COLORS[idx % PIE_CHART_COLORS.length]);
+  });
+
+  // Build DOM structure once
+  if (!document.getElementById('pie-canvas')) {
+    section.innerHTML =
+      '<div class="pie-chart-wrapper">' +
+        '<div class="pie-chart-container">' +
+          '<canvas id="pie-canvas" width="180" height="180"></canvas>' +
+        '</div>' +
+        '<div class="pie-chart-legend">' +
+          '<div class="pie-legend-title">Allocation</div>' +
+          '<div id="pie-legend-list"></div>' +
+        '</div>' +
+      '</div>';
+  }
+
+  const canvas = document.getElementById('pie-canvas');
+  if (!canvas) return;
+
+  if (portfolioPieChart) {
+    // Update in-place — no destroy, no flicker
+    portfolioPieChart.data.labels                      = labels;
+    portfolioPieChart.data.datasets[0].data            = values;
+    portfolioPieChart.data.datasets[0].backgroundColor = colors;
+    portfolioPieChart.update('none');
+  } else {
+    portfolioPieChart = new Chart(canvas, {
+      type: 'doughnut',
+      data: {
+        labels,
+        datasets: [{
+          data: values,
+          backgroundColor: colors,
+          borderColor: '#111318',
+          borderWidth: 3,
+          hoverOffset: 6,
+        }]
+      },
+      options: {
+        responsive: false,
+        cutout: '60%',
+        animation: { duration: 400 },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: (ctx) => ' ' + ctx.label + ': ' + pcts[ctx.dataIndex] + '%'
+            },
+            backgroundColor: '#181c24',
+            borderColor: '#2a3045',
+            borderWidth: 1,
+            titleColor: '#e8ecf5',
+            bodyColor: '#e8ecf5',
+            bodyFont: { family: 'JetBrains Mono, monospace', size: 12 },
+          }
+        }
+      }
+    });
+  }
+
+  // Rebuild legend items
+  const legendList = document.getElementById('pie-legend-list');
+  if (legendList) {
+    legendList.innerHTML = labels.map((sym, i) =>
+      '<div class="pie-legend-item">' +
+        '<div class="pie-legend-dot" style="background:' + colors[i] + ';"></div>' +
+        '<span class="pie-legend-sym">' + sym + '</span>' +
+        '<span class="pie-legend-pct">' + pcts[i] + '%</span>' +
+      '</div>'
+    ).join('');
+  }
+}
+/* ===== END: Portfolio Pie Chart ===== */
+
+/* ===== ADDED FEATURE: Pie Chart — hook into renderPortfolioTab ===== */
+const _originalRenderPortfolioTab = renderPortfolioTab;
+function renderPortfolioTab() {
+  _originalRenderPortfolioTab();
+  renderPortfolioPieChart();
+}
+/* ===== END: Pie Chart hook ===== */
+
+/* ===== ADDED FEATURE: Live Sparkline Fluctuation (-2% to +5%) ===== */
+/**
+ * sparklineSimPrices — shadow prices used purely for sparkline animation.
+ * Keeps visual movement independent from the main price display.
+ */
+const sparklineSimPrices = {};
+
+function initSparklineSimPrices() {
+  stocks.forEach(s => { sparklineSimPrices[s.symbol] = s.price; });
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// MODIFIED: applySparklineFluctuation
+//
+// ROOT CAUSE OF BUG (previous code):
+//   `(Math.random() * 0.07) - 0.02`
+//   Range: [-0.02, +0.05] → mean = +0.015 (+1.5% per tick upward bias).
+//   Because this function overwrites s.price every 800 ms, it was the
+//   dominant price driver and caused prices to climb almost monotonically.
+//
+// FIX APPLIED:
+//   1. Symmetric ±0.6% random shock:
+//        changePercent = (Math.random() - 0.5) * 0.012
+//      (Math.random()-0.5) ∈ [-0.5,+0.5], ×0.012 → [-0.006,+0.006].
+//      Mean = 0 → equal chance of up or down on every tick.
+//
+//   2. Price floor: newPrice = Math.max(1, rawNewPrice)
+//      Prevents prices from reaching zero or going negative.
+//
+//   3. Clamp extreme outliers to ±2% per tick as a safety net.
+//      Eliminates any accidental spikes from rapid repeated moves.
+//
+//   4. Market value for portfolio holdings is recalculated after each
+//      price update so the Portfolio tab always reflects current values.
+//
+//   5. Flash animations (flash-up / flash-down) and colour indicators
+//      correctly reflect direction — green if price rose, red if fell.
+//
+//   6. Ticker tape, watchlist, change badge, and LTP cell are all kept
+//      in sync using the same corrected price — no other features broken.
+//
+//   7. Interval changed from fixed 800 ms to a random 1000–2000 ms
+//      jitter (via recursive setTimeout) for a more organic market feel.
+// ─────────────────────────────────────────────────────────────────────────────
+function applySparklineFluctuation() {
+  stocks.forEach(s => {
+    // Seed shadow price from live price if not yet initialised
+    if (sparklineSimPrices[s.symbol] === undefined) {
+      sparklineSimPrices[s.symbol] = s.price;
+    }
+
+    const prevSimPrice = sparklineSimPrices[s.symbol];
+
+    // ── FIX 1: Symmetric ±0.6% random shock (was biased +1.5% per tick) ──
+    // (Math.random() - 0.5) gives [-0.5, +0.5] with mean exactly 0.
+    // Multiplying by 0.012 constrains the move to [-0.6%, +0.6%] per tick.
+    const changePercent = (Math.random() - 0.5) * 0.012;  // ← FIXED (was (Math.random() * 0.07) - 0.02)
+
+    // ── FIX 2: Apply move and clamp to ±2% max per tick ─────────────────
+    // Prevents runaway spikes if the random engine happens to chain calls.
+    const clampedChange = Math.max(-0.02, Math.min(0.02, changePercent));
+    const rawNewPrice   = prevSimPrice * (1 + clampedChange);
+
+    // ── FIX 3: Hard floor at ₹1 — prices must never reach zero ──────────
+    const newSimPrice = parseFloat(Math.max(1, rawNewPrice).toFixed(2));
+    sparklineSimPrices[s.symbol] = newSimPrice;
+
+    // ── Sparkline history ring-buffer (unchanged logic) ──────────────────
+    if (!priceHistory[s.symbol]) {
+      priceHistory[s.symbol] = Array(30).fill(newSimPrice);
+    }
+    priceHistory[s.symbol].push(newSimPrice);
+    while (priceHistory[s.symbol].length > 30) priceHistory[s.symbol].shift();
+
+    // ── Redraw sparkline chart ───────────────────────────────────────────
+    const chart = sparkCharts[s.symbol];
+    if (!chart) { buildSparkChart(s.symbol); return; }
+
+    const hist    = priceHistory[s.symbol];
+    const trendUp = hist[hist.length - 1] >= hist[0];
+    const color   = trendUp ? '#2ecc8f' : '#f05e6a';
+
+    chart.data.datasets[0].data            = [...hist];
+    chart.data.datasets[0].borderColor     = color;
+    chart.data.datasets[0].backgroundColor = trendUp
+      ? 'rgba(46,204,143,0.08)'
+      : 'rgba(240,94,106,0.08)';
+    chart.update('none');
+
+    // ── FIX 4: Sync live price and recalculate all metrics ───────────────
+    // s.price is driven by the sparkline sim so LTP matches chart movement.
+    const oldPrice  = s.price;
+    s.price         = newSimPrice;
+
+    // Intraday change from session open
+    s.change    = parseFloat((s.price - s.openPrice).toFixed(2));
+    s.changePct = parseFloat(((s.change / s.openPrice) * 100).toFixed(2));
+
+    // ── FIX 5: Recalculate market value for any portfolio holding ─────────
+    // Keeps Portfolio tab values current without breaking buy/sell logic.
+    if (portfolio[s.symbol] && portfolio[s.symbol].shares > 0) {
+      portfolio[s.symbol].marketValue = parseFloat(
+        (portfolio[s.symbol].shares * s.price).toFixed(2)
+      );
+    }
+
+    // ── FIX 6: LTP cell — correct flash direction ────────────────────────
+    // Green (flash-up) when price rose, red (flash-down) when it fell.
+    const priceEl = document.getElementById('price-' + s.symbol);
+    if (priceEl) {
+      priceEl.textContent = formatINR(s.price);
+      const flashDir      = s.price > oldPrice ? 'flash-up'   // ← green: price rose
+                          : s.price < oldPrice ? 'flash-down'  // ← red: price fell
+                          : '';                                  // unchanged: no flash
+      priceEl.className = 'price-cell' + (flashDir ? ' ' + flashDir : '');
+      // Remove flash class after animation completes (500 ms matches @keyframes)
+      if (flashDir) {
+        setTimeout(() => { if (priceEl) priceEl.className = 'price-cell'; }, 500);
+      }
+    }
+
+    // ── Change badge: green ▲ or red ▼ ──────────────────────────────────
+    const chgEl = document.getElementById('chg-' + s.symbol);
+    if (chgEl) {
+      const isUp          = s.changePct >= 0;
+      chgEl.className     = 'change-badge ' + (isUp ? 'up' : 'down');
+      chgEl.textContent   = (isUp ? '▲ ' : '▼ ') + Math.abs(s.changePct).toFixed(2) + '%';
+    }
+
+    // ── Watchlist price and change ───────────────────────────────────────
+    const wlEl  = document.getElementById('wl-price-' + s.symbol);
+    const wlChg = document.getElementById('wl-chg-'   + s.symbol);
+    if (wlEl) wlEl.textContent = formatINR(s.price);
+    if (wlChg) {
+      const isUp        = s.changePct >= 0;
+      wlChg.textContent = (isUp ? '▲ ' : '▼ ') + Math.abs(s.changePct).toFixed(2) + '%';
+      wlChg.className   = 'wl-chg ' + (isUp ? 'up-text' : 'down-text');
+    }
+  });
+}
+
+// ── FIX 7: Replace fixed 800 ms setInterval with 1000–2000 ms jitter ────────
+// A fixed interval produces mechanical-looking updates; random jitter feels
+// organic and matches real exchange feed behaviour. Uses recursive setTimeout
+// so each tick schedules the next one independently (no drift accumulation).
+(function scheduleSparkFluctuation() {
+  const jitter = 1000 + Math.random() * 1000;  // ← FIXED: was setInterval(fn, 800)
+  setTimeout(() => {
+    applySparklineFluctuation();
+    scheduleSparkFluctuation();   // schedule next tick after this one completes
+  }, jitter);
+})();
+/* ===== END: Live Sparkline Fluctuation ===== */
+/* ===== END: Live Sparkline Fluctuation ===== */
+
+</script>
+</body>
+</html>
