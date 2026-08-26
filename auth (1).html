@@ -671,6 +671,10 @@
     const agree = document.getElementById('agree');
     if (!agree.checked) { showToast('⚠ Please agree to the Terms first.'); return; }
     showToast('✓ Account created! Redirecting...');
+    // after showing confirmation toast, navigate to the simulator
+    setTimeout(() => {
+      window.location.href = 'nse-stock-simulator-enhanced.html';
+    }, 1000);
   }
 
   function checkStrength(val) {
